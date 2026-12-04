@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FGKT message countdown</title>
+<style>
+  :root {
+    --bg: #0f1c24;
+    --fg: #e8f0ee;
+    --muted: #8fa4a8;
+    --accent: #f2b84b;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+  }
+  main { width: 100%; }
+  h1 {
+    margin: 0 0 0.4em;
+    font-weight: 400;
+    font-size: clamp(1.4rem, 4.5vw, 2.6rem);
+    letter-spacing: 0.02em;
+    color: var(--muted);
+  }
+  #clock {
+    font-size: clamp(3.2rem, 17vw, 12rem);
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+  }
+  #clock .sec { color: var(--accent); }
+  #clock .sep { color: var(--muted); padding: 0 0.04em; }
+  #local {
+    margin-top: 1.6em;
+    font-size: clamp(0.95rem, 2.2vw, 1.15rem);
+    color: var(--muted);
+  }
+  #clock.live { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">FGKT message in...</h1>
+  <div id="clock" aria-live="off">--:--:--</div>
+  <div id="local"></div>
+</main>
+
+<script>
+(function () {
+  // MSK is UTC+3 all year (no daylight saving), so 20:45 MSK = 17:45 UTC.
+  var TARGET_UTC_HOUR = 17, TARGET_UTC_MIN = 45;
+  var LIVE_WINDOW_MS = 10 * 60 * 1000; // show "on air" for 10 min after the time
+
+  var clock = document.getElementById("clock");
+  var title = document.getElementById("title");
+  var local = document.getElementById("local");
+
+  function targetFor(now) {
+    var t = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(),
+                     TARGET_UTC_HOUR, TARGET_UTC_MIN, 0);
+    // Today's target stays current during the live window, then roll to tomorrow.
+    if (now.getTime() >= t + LIVE_WINDOW_MS) t += 24 * 3600 * 1000;
+    return t;
+  }
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function tick() {
+    var now = new Date();
+    var target = targetFor(now);
+    var diff = target - now.getTime();
+
+    if (diff <= 0) {
+      title.textContent = "FGKT message";
+      clock.className = "live";
+      clock.textContent = "now";
+    } else {
+      var s = Math.floor(diff / 1000);
+      var h = Math.floor(s / 3600);
+      var m = Math.floor((s % 3600) / 60);
+      var sec = s % 60;
+      title.textContent = "FGKT message in...";
+      clock.className = "";
+      clock.innerHTML = pad(h) + '<span class="sep">:</span>' + pad(m) +
+                        '<span class="sep">:</span><span class="sec">' + pad(sec) + '</span>';
+    }
+
+    var fmt = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit" });
+    var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    local.textContent = "20:45 MSK is " + fmt.format(new Date(target)) +
+                        " in your time zone (" + tz + ")";
+  }
+
+  tick();
+  setInterval(tick, 250);
+})();
+</script>
+</body>
+</html>
